@@ -62,3 +62,26 @@ For rollback, restore your original Pi iframe URL and stop the app. It has not c
 Ingress listener accepts only Supervisor's documented ingress address; no LAN port is published. No HA Core, Supervisor, Docker, host-network, USB or SDR access is requested. The custom AppArmor profile must be checked under enforcing HA OS before stable promotion. Source URL is administrator-configured and can reach the private receiver network; it is not a public proxy endpoint.
 
 Releases bundle pinned frontend/database inputs and a pinned base-image digest. No runtime self-updater. GPL v2-or-later source and notices remain in the repository; built images contain LICENSE.txt. Update app and frontend/database versions independently and rerun the documented tests before releasing.
+
+### Supervisor 2026.12 reduced default capabilities
+
+Supervisor 2026.12 stops granting `NET_RAW`, `MKNOD`, `AUDIT_WRITE` and `SETFCAP` to app containers on new installations unless the app lists them in `privileged`, and applies that to all installations no later than Supervisor 2027.05 (developer blog, "Apps will lose four default Linux capabilities", 2026-11-06). This app requests none of them and `config.yaml` is unchanged: the audit of 2026-12-03 found nothing that needs one.
+
+The AppArmor profile is the main evidence. It allows only `chown`, `setuid`, `setgid` and `dac_override` (Nginx startup and its worker user) and only `inet`/`inet6` `stream` networking. A profile that does not allow a capability already blocks it today, so removing the four from the bounding set changes nothing.
+
+| Capability | Result | Evidence |
+| --- | --- | --- |
+| `NET_RAW` | Not needed | The receiver feed is a plain HTTP poll: `app/collector.py` imports `http.client` and no `socket`, ICMP or packet module. `apparmor.txt` allows no `raw` or `packet` network rule. |
+| `MKNOD` | Not needed | No `mknod` in the Dockerfile or the `services.d` run and finish scripts. |
+| `AUDIT_WRITE` | Not needed | No `sshd`, `su`, `login` or PAM; the image adds only `nginx` and `python3`. |
+| `SETFCAP` | Not needed | No `setcap` in the Dockerfile; no `iputils` or `libcap` tools installed. |
+
+The multicast plugin deprecation (developer blog, "The multicast plugin is being deprecated", 2026-11-17) does not apply: the app reaches the receiver at the configured `source_url` and does no mDNS, SSDP or multicast discovery.
+
+Not verified: file capabilities on binaries in the built image (none is expected, but the image was not inspected). The device test below settles it. It has not been run.
+
+1. Run `ha supervisor options --feature-flag app_drop_net_raw=true --feature-flag app_reduced_capabilities=true` (Supervisor 2026.09.3 or newer, `ha` CLI 5.1.0 or newer) and confirm both flags with `ha supervisor info`.
+2. Restart the app.
+3. In the container, `grep CapBnd /proc/1/status` should print `00000000000405fb`, the post's value for an app that requests nothing, which this app does. Bits 13 (`NET_RAW`), 27 (`MKNOD`), 29 (`AUDIT_WRITE`) and 31 (`SETFCAP`) must be clear.
+4. Open the map through Ingress, confirm aircraft update and `/health` is healthy, and watch the log for `Operation not permitted`.
+5. To go back, set both flags to `false` and restart the app.
