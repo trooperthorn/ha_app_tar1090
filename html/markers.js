@@ -861,6 +861,7 @@ let TypeDesignatorIcons = {
     'HA4T': ['jet_swept', 0.92], // 18t
     'FA7X': ['jet_swept', 0.96], // 29t
     'FA8X': ['jet_swept', 0.96], // 33t
+    'FA6X': ['jet_swept', 0.96], // 35t
     'GLF2': ['jet_swept', 0.96], // 29t
     'GLF3': ['jet_swept', 0.96], // 31t
     'GLF4': ['jet_swept', 0.96], // 34t
@@ -1359,7 +1360,7 @@ function getBaseMarker(category, typeDesignator, typeDescription, wtc, addrtype,
     return ['unknown', 1];
 }
 
-function svgShapeToSVG(shape, fillColor, strokeColor, strokeWidth, scale) {
+function svgShapeToSVG(shape, fillColor, strokeColor, strokeWidth, scale, outlineColor) {
     scale = scale ? scale : 1;
 
     strokeWidth *= (shape.strokeScale ? shape.strokeScale : 1);
@@ -1383,7 +1384,7 @@ function svgShapeToSVG(shape, fillColor, strokeColor, strokeWidth, scale) {
         if (! Array.isArray(path))
             path = [path];
         for (let i = 0; i < path.length; i++) {
-            svg += '<path paint-order="stroke" fill="' + fillColor + '" stroke="' + strokeColor + '" stroke-width="' + (2 * strokeWidth) + '" '
+            svg += '<path paint-order="stroke" fill="' + fillColor + '" stroke="' + (outlineColor || strokeColor) + '" stroke-width="' + (2 * strokeWidth) + '" '
                 + 'd="' + path[i] + '"/>';
         }
     }
@@ -1404,8 +1405,8 @@ function svgShapeToSVG(shape, fillColor, strokeColor, strokeWidth, scale) {
     return svg;
 }
 
-function svgShapeToURI(shape, fillColor, strokeColor, strokeWidth, scale){
-    let svg = svgShapeToSVG(shape, fillColor, strokeColor, strokeWidth, scale);
+function svgShapeToURI(shape, fillColor, strokeColor, strokeWidth, scale, outlineColor){
+    let svg = svgShapeToSVG(shape, fillColor, strokeColor, strokeWidth, scale, outlineColor);
     return "data:image/svg+xml;base64," + btoa(svg);
 }
 
@@ -1416,6 +1417,14 @@ if (usp.has('iconTestCols')) {
 }
 
 let glImapRows = Math.ceil(Object.keys(shapes).length / glImapCols);
+
+// sprites.png holds glSpriteBands bands of glImapRows rows each:
+// 0: normal icons, 1: icons without outline, 2: icon silhouettes
+// bands 1 and 2 draw an icon with its own outline color in webGL:
+// the silhouette on webglOutlineLayer below the icon without outline on webglLayer
+const glSpriteBands = 3;
+const glBandNoOutline = 1;
+const glBandSilhouette = 2;
 
 let refCross = {
     w: glIconSize,
@@ -1430,6 +1439,9 @@ function getSpriteX(shape) {
 }
 function getSpriteY(shape) {
     return Math.floor(shape.id / glImapCols);
+}
+function getSpriteOffsetY(shape, band) {
+    return (getSpriteY(shape) + band * glImapRows) * glIconSize;
 }
 function iconTest() {
     let labels = false;
@@ -1459,7 +1471,9 @@ function iconTest() {
     if (!labels) {
         labelHeight = 0;
     }
-    mapdiv.innerHTML = '<div style="overflow: scroll; max-height: 100%; max-width: 100%"><canvas width="' + iconSize * cols + '" height="' + (iconSize + labelHeight) * rows + '" id="can"></canvas></div>';
+    // labels are shown for the normal icons only
+    let bands = labels ? 1 : glSpriteBands;
+    mapdiv.innerHTML = '<div style="overflow: scroll; max-height: 100%; max-width: 100%"><canvas width="' + iconSize * cols + '" height="' + (iconSize + labelHeight) * rows * bands + '" id="can"></canvas></div>';
 
     let can = document.getElementById('can');
     let con = can.getContext('2d');
@@ -1499,6 +1513,19 @@ function iconTest() {
         };
         let svgURI = svgShapeToURI(shape, '#FFFFFF', '#000000', outlineWidth * 0.75, scale);
         img.src = svgURI;
+
+        if (bands > glBandSilhouette && !shape.svg) {
+            let bandURIs = [];
+            bandURIs[glBandNoOutline] = svgShapeToURI(shape, '#FFFFFF', '#000000', outlineWidth * 0.75, scale, 'none');
+            bandURIs[glBandSilhouette] = svgShapeToURI(shape, '#FFFFFF', 'none', outlineWidth * 0.75, scale, '#FFFFFF');
+            for (let band = 1; band < bands; band++) {
+                let bandImg = document.createElement('img');
+                bandImg.onload = function () {
+                    con.drawImage(this, getSpriteX(shape) * glIconSize + offX, getSpriteOffsetY(shape, band) + offY);
+                };
+                bandImg.src = bandURIs[band];
+            }
+        }
 
         if (labels) {
             con.fillText(shapeName, getSpriteX(shape) * glIconSize + glIconSize/2, (1 + getSpriteY(shape)) * (glIconSize + labelHeight));

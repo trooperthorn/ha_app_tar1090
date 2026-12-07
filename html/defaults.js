@@ -42,7 +42,7 @@ let SiteName    = "My Radar Site"; // tooltip of the marker
 // Update GPS location (keep map centered on GPS location)
 let updateLocation = false;
 
-// Color controls for the range outline
+// Color controls for the heywhatsthat upintheair range outline
 let range_outline_color = '#0000DD';
 let range_outline_alpha = 1.0;
 let range_outline_width = 1.7;
@@ -50,7 +50,7 @@ let range_outline_colored_by_altitude = false;
 // NOTE: dashed lines cause slowdown when zooming in, not recommended
 let range_outline_dash = null; // null - solid line, [5, 5] - dashed line with 5 pixel lines and spaces in between
 
-// Style controls for the actal range outline:
+// Style controls for the actual range outline (dynamic, by default 24h retention, see readsb options)
 let actual_range_outline_color = '#00596b';
 let actual_range_outline_width = 1.7;
 // NOTE: dashed lines cause slowdown when zooming in, not recommended
@@ -71,8 +71,6 @@ let mapContrastPercentage = 0;
 // opacities for various overlays
 let nexradOpacity = 0.35
 let dwdRadolanOpacity = 0.30;
-let rainViewerRadarOpacity = 0.30;
-let rainViewerCloudsOpacity = 0.30;
 let noaaInfraredOpacity = 0.35;
 let noaaRadarOpacity = 0.35;
 let openAIPOpacity = 0.70;
@@ -222,13 +220,7 @@ let FlagPath = "";
 // Set to false to disable the ChartBundle base layers (US coverage only)
 let ChartBundleLayers = true;
 
-// Provide a Bing Maps API key here to enable the Bing imagery layer.
-// You can obtain a free key (with usage limits) at
-// https://www.bingmapsportal.com/ (you need a "basic key")
-//
-// Be sure to quote your key:
-//   BingMapsAPIKey = "your key here";
-//
+// UNUSED, doesn't work
 let BingMapsAPIKey = null;
 
 // Provide a Mapbox API key here to enable the Mapbox vector layers.
@@ -256,6 +248,7 @@ let utcTimesHistoric = true;
 // Only display labels when zoomed in this far:
 let labelZoom = 0;
 let labelZoomGround = 14.8;
+let labelZoomAIS = 11.8;
 
 // font family for labels, default bold, could be empty or italic as well
 let labelStyle = 'bold';
@@ -287,6 +280,9 @@ let planespottersLinks = false;
 
 // show links to various registration websites (not all countries)
 let registrationLinks = true;
+
+// enable callsign-based airline lookup from the operators database
+let airlineLookup = true;
 
 // Filter implausible positions (required speed > Mach 2.5)
 // valid values: true, false, "onlyMLAT" ("" required)
@@ -322,6 +318,7 @@ let HideCols = [
 	"#squawk",
 	//	"#altitude",
 	//	"#speed",
+	"#airline",
 	"#vert_rate",
 	"#sitedist",
 	"#track",
@@ -391,6 +388,9 @@ let filterMaxRange = 1e8; // 100 000 km should include all planes on earth ;)
 
 let jaeroTimeout = 35 * 60; // in seconds
 let jaeroLabel = "ADS-C"; // relabel the ADS-C data if used for other purposes (i.e. HFDL / acars2pos)
+let sateLabel = "SAT-E"; // label for aircraft of type sate
+let sateNoAltColorAlt = 37000; // aircraft of type sate without altitude get the icon color of this altitude (null: unknown altitude color)
+let sateNoAltOutlineColor = '#4d4d4d'; // aircraft of type sate without altitude get this icon outline color, '#rrggbb' (null: normal outline color)
 
 let seenTimeout = 45; // in seconds
 let seenTimeoutMlat = 60; // in seconds
@@ -425,6 +425,7 @@ let tableColors = {
         uat:       "#C4FFDC",
         adsr:      "#C4FFDC",
         adsc:      "#9efa9e",
+        sate:      "#9efa9e",
         modeS:     "#d8d8ff",
         tisb:      "#ffd8e6",
         unknown:   "#dcdcdc",
@@ -437,6 +438,7 @@ let tableColors = {
         uat:       "#66FFA6",
         adsr:      "#66FFA6",
         adsc:      "#75f075",
+        sate:      "#75f075",
         modeS:     "#BEBEFF",
         tisb:      "#FFC1D8",
         unknown:   "#bcbcbc",
@@ -478,11 +480,15 @@ let MergeNonIcao = false; // set to true to merge non icao hex with the icao hex
 let enableUAV = false;
 
 let enableMostWatchedFilter = false;
+// Cockpit view (cockpit-shim.js). Off unless the deploy turns it on.
+let enableCockpitView = false;
 let enableMostWatchedClickTracking = false;
 let enableActiveDates = false;
+let enableTailvisionLink = false;
 let globeDataBaseUrl = '';
 
 // Historical-data (globe_history) Turnstile gate. Empty site key = inert; the
 // rendered config-turnstile.js overrides these on ADSBx globe deployments.
 let turnstileSiteKey = '';
+let turnstileSilentSiteKey = '';
 let turnstileEnforce = false;

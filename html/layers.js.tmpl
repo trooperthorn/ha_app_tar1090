@@ -265,7 +265,7 @@ function createBaseLayers() {
         jQuery('#premium_text').updateText('Premium active!');
         world.push(new ol.layer.Tile({
             source: new ol.source.XYZ({
-                url: "https://api.maptiler.com/tiles/satellite-v2/{z}/{x}/{y}.jpg?key=HyIQ6A88uTDdX4n4MNVY",
+                url: "https://api.maptiler.com/tiles/satellite-v2/{z}/{x}/{y}.jpg?key=__MAPTILER_KEY__",
                 attributions: '<a href="https://www.maptiler.com/copyright/" target="_blank">&copy; MapTiler</a> <a href="https://www.openstreetmap.org/copyright" target="_blank">&copy; OpenStreetMap contributors</a>',
                 attributionsCollapsible: false,
                 maxZoom: 19,
@@ -277,7 +277,7 @@ function createBaseLayers() {
         }));
         world.push(new ol.layer.Tile({
             source: new ol.source.XYZ({
-                url: "https://api.maptiler.com/maps/hybrid/256/{z}/{x}/{y}.jpg?key=HyIQ6A88uTDdX4n4MNVY",
+                url: "https://api.maptiler.com/maps/hybrid/256/{z}/{x}/{y}.jpg?key=__MAPTILER_KEY__",
                 attributions: '<a href="https://www.maptiler.com/copyright/" target="_blank">&copy; MapTiler</a> <a href="https://www.openstreetmap.org/copyright" target="_blank">&copy; OpenStreetMap contributors</a>',
                 attributionsCollapsible: false,
                 maxZoom: 19,
@@ -289,7 +289,7 @@ function createBaseLayers() {
         }));
         world.push(new ol.layer.Tile({
             source: new ol.source.XYZ({
-                url: "https://api.maptiler.com/maps/777ad15e-3e64-4edf-8e86-84ba16e50961/256/{z}/{x}/{y}.png?key=geutV4UHZB7QFdlzE3w4",
+                url: "https://api.maptiler.com/maps/777ad15e-3e64-4edf-8e86-84ba16e50961/256/{z}/{x}/{y}.png?key=__MAPTILER_CUSTOM_MAP_KEY__",
                 attributions: '<a href="https://www.maptiler.com/copyright/" target="_blank">&copy; MapTiler</a> <a href="https://www.openstreetmap.org/copyright" target="_blank">&copy; OpenStreetMap contributors</a>',
                 attributionsCollapsible: false,
                 maxZoom: 19,
@@ -341,7 +341,7 @@ function createBaseLayers() {
     if (aggregator) {
         world.push(new ol.layer.Tile({
             source: new ol.source.XYZ({
-                url: "https://api.maptiler.com/maps/256/{z}/{x}/{y}.png?key=HyIQ6A88uTDdX4n4MNVY",
+                url: "https://api.maptiler.com/maps/256/{z}/{x}/{y}.png?key=__MAPTILER_KEY__",
                 attributions: '<a href="https://www.maptiler.com/copyright/" target="_blank">&copy; MapTiler</a> <a href="https://www.openstreetmap.org/copyright" target="_blank">&copy; OpenStreetMap contributors</a>',
                 attributionsCollapsible: false,
                 maxZoom: 16,
@@ -468,32 +468,6 @@ function createBaseLayers() {
         title: 'GIBS Clouds ' + yesterday,
         type: 'base',
     }));
-
-    if (loStore['bingKey'] != undefined)
-        BingMapsAPIKey = loStore['bingKey'];
-
-    if (BingMapsAPIKey) {
-        world.push(new ol.layer.Tile({
-            source: new ol.source.BingMaps({
-                key: BingMapsAPIKey,
-                imagerySet: 'Aerial',
-                transition: tileTransition,
-            }),
-            name: 'bing_aerial',
-            title: 'Bing Aerial',
-            type: 'base',
-        }));
-        world.push(new ol.layer.Tile({
-            source: new ol.source.BingMaps({
-                key: BingMapsAPIKey,
-                imagerySet: 'RoadOnDemand',
-                transition: tileTransition,
-            }),
-            name: 'bing_roads',
-            title: 'Bing Roads',
-            type: 'base',
-        }));
-    }
 
     if (ChartBundleLayers) {
 
@@ -769,6 +743,12 @@ function createBaseLayers() {
             extent: naExtent,
         });
 
+        let refreshNoaaRadar = function () {
+            noaaRadarSource.refresh();
+        }
+        refreshNoaaRadar();
+        window.setInterval(refreshNoaaRadar, 5 * 60 * 1000);
+
         us.push(noaaRadar);
     }
 
@@ -821,77 +801,6 @@ function createBaseLayers() {
         window.setInterval(refreshDwd, 15 * 1000);
 
         europe.push(dwd);
-    }
-
-    if (true) {
-        g.getRainviewerLayers = async function(key) {
-            const response = await fetch("https://api.rainviewer.com/public/weather-maps.json", {credentials: "omit",});
-            const jsonData = await response.json();
-            return jsonData[key];
-        }
-
-        const rainviewerRadar = new ol.layer.Tile({
-            name: 'rainviewer_radar',
-            title: 'RainViewer Radar',
-            type: 'overlay',
-            opacity: rainViewerRadarOpacity,
-            visible: false,
-            zIndex: 99,
-        });
-        g.refreshRainviewerRadar = async function() {
-            const latestLayer = await g.getRainviewerLayers('radar');
-            const rainviewerRadarSource = new ol.source.XYZ({
-                url: 'https://tilecache.rainviewer.com/v2/radar/' + latestLayer.past[latestLayer.past.length - 1].time + '/512/{z}/{x}/{y}/6/1_1.png',
-                attributions: '<a href="https://www.rainviewer.com/api.html" target="_blank">RainViewer.com</a>',
-                attributionsCollapsible: false,
-                maxZoom: 7,
-            });
-            rainviewerRadar.setSource(rainviewerRadarSource);
-        };
-
-        rainviewerRadar.on('change:visible', function(evt) {
-            if (evt.target.getVisible()) {
-                g.refreshRainviewerRadar();
-                g.refreshRainviewerRadarInterval = window.setInterval(g.refreshRainviewerRadar, 2 * 60 * 1000);
-            } else {
-                clearInterval(g.refreshRainviewerRadarInterval);
-            }
-        });
-
-        world.push(rainviewerRadar);
-    }
-
-    // RainViewer Clouds disabled due to bugs
-    if (false) {
-        const rainviewerClouds = new ol.layer.Tile({
-            name: 'rainviewer_clouds',
-            title: 'RainViewer Clouds',
-            type: 'overlay',
-            opacity: rainViewerCloudsOpacity,
-            visible: false,
-            zIndex: 99,
-        });
-        g.refreshRainviewerClouds = async function() {
-            const latestLayer = await g.getRainviewerLayers('satellite');
-            const rainviewerCloudsSource = new ol.source.XYZ({
-                url: 'https://tilecache.rainviewer.com/' + latestLayer.infrared[latestLayer.infrared.length - 1].path + '/512/{z}/{x}/{y}/0/0_0.png',
-                attributions: '<a href="https://www.rainviewer.com/api.html" target="_blank">RainViewer.com</a>',
-                attributionsCollapsible: false,
-                maxZoom: 20,
-            });
-            rainviewerClouds.setSource(rainviewerCloudsSource);
-        };
-
-        rainviewerClouds.on('change:visible', function(evt) {
-            if (evt.target.getVisible()) {
-                g.refreshRainviewerClouds();
-                g.refreshRainviewerCloudsInterval = window.setInterval(g.refreshRainviewerClouds, 2 * 60 * 1000);
-            } else {
-                clearInterval(g.refreshRainviewerCloudsInterval);
-            }
-        });
-
-        world.push(rainviewerClouds);
     }
 
     let createGeoJsonLayer = function (title, name, url, fill, stroke, showLabel = true) {
