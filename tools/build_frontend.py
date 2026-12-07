@@ -18,14 +18,14 @@ class LocalHTML(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=False)
         self.out, self.skip = [], []
-    def handle_starttag(self, tag, attrs):
+    def handle_starttag(self, tag, attrs, closed=False):
         attributes = dict(attrs)
         if self.skip:
-            if tag not in VOID: self.skip.append(tag)
+            if tag not in VOID and not closed: self.skip.append(tag)
             return
         identity = attributes.get('id', '')
         remove = (tag in ('noscript','footer') or
-                  re.search(r'adsbexchange_|freestar|tracking_leaderboard|ax-identity|leaderboard|premium_text|pmLink|full_details', identity) or
+                  re.search(r'adsbexchange_|freestar|tracking_leaderboard|ax-identity|leaderboard|premium_text|pmLink|full_details|airports_link|tailvision_link', identity) or
                   any(word in attributes.get('onclick','') for word in ('openAxIdentity','openLeaderboard','toggleAPICall','showFullDetails')))
         if tag == 'script':
             src = attributes.get('src','')
@@ -33,7 +33,7 @@ class LocalHTML(HTMLParser):
         if tag == 'link':
             remove = attributes.get('href','').startswith(('http','//','flight-activity/'))
         if remove:
-            if tag not in VOID: self.skip.append(tag)
+            if tag not in VOID and not closed: self.skip.append(tag)
             return
         self.out.append('<' + tag + ''.join(' ' + k + ('' if v is None else '="' + html.escape(v, quote=True) + '"') for k,v in attrs) + '>')
     def handle_endtag(self, tag):
@@ -41,7 +41,8 @@ class LocalHTML(HTMLParser):
             if tag == self.skip[-1]: self.skip.pop()
             return
         self.out.append(f'</{tag}>')
-    def handle_startendtag(self, tag, attrs): self.handle_starttag(tag, attrs)
+    # Self-closing tags (e.g. SVG <path/>) have no end tag; never push them on the skip stack.
+    def handle_startendtag(self, tag, attrs): self.handle_starttag(tag, attrs, closed=True)
     def handle_data(self, text):
         if not self.skip: self.out.append(text)
     def handle_entityref(self, name):
@@ -65,9 +66,16 @@ def build(output, database):
     for folder in ('flight-activity','leaderboard'):
         if (output/folder).exists(): shutil.rmtree(output/folder)
     for path in output.glob('*turnstile*'): path.unlink()
+    # Kendo UI files are licensed to ADSBx only (see LICENSE); unused by the local page, never ship them.
+    for path in (output/'libs/classic-silver.css', output/'libs/kendo-ui-license.js'):
+        if path.exists(): path.unlink()
+    if (output/'libs/font-icons').exists(): shutil.rmtree(output/'libs/font-icons')
     parser = LocalHTML()
     parser.feed((ROOT/'html/index.html').read_text(encoding='utf-8'))
     page = ''.join(parser.out)
+    # A removed subtree that never closes silently swallows the rest of the page.
+    if parser.skip or '</body>' not in page or '<script src="script.js">' not in page:
+        raise ValueError('entry page truncated while removing hosted elements')
     page = page.replace('<script src="early.js">', '<script>let databaseFolder="db-current";</script><script src="early.js">')
     page = page.replace('</head>', '<link rel="stylesheet" href="bridge.css"></head>')
     page = page.replace('</body>', '<script src="bridge.js"></script></body>')
@@ -77,9 +85,10 @@ def build(output, database):
     early = replace_once(early, 'let aggregator = true;', 'let aggregator = false;')
     early = early.replace('    aggregator = true;', '    aggregator = false;')
     # Reject unsupported hosted modes before their early requests are scheduled.
-    early = replace_once(early, 'const feed = usp.get(\'feed\');', """
+    # Upstream 3.14.1818 replaced `const feed = usp.get('feed')` with `if (usp.has('feed'))`.
+    early = replace_once(early, "if (usp.has('feed')) {", """
 for (const key of ['feed','uuid','replay','heatmap','showtrace','reapi','globe','customtiles','tfrs','uk_advisory']) usp.params.delete(key);
-const feed = null;""")
+if (usp.has('feed')) {""")
     (output/'early.js').write_text(early, encoding='utf-8')
     script = (output/'script.js').read_text(encoding='utf-8')
     script = replace_once(script, 'function processReceiverUpdate(data, init) {', '''function processReceiverUpdate(data, init) {
