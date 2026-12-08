@@ -1,10 +1,10 @@
 # Install and operate
 
-Add `https://github.com/trooperthorn/ha_app_tar1090` as an App repository after the app commit is merged and its image is published. For a reviewed feature-branch trial, append `#feat/home-assistant-app`. Install Local Aircraft, configure the receiver base URL, then start and open its web UI. Prebuilt images are required for store installs; the Docker build context for development is the repository root.
+Add `https://github.com/trooperthorn/ha_app_tar1090` as an App repository after the app commit is merged and its image is published. For a reviewed feature-branch trial, append `#feat/home-assistant-app`. Install Local Aircraft, set the required receiver base URL (`source_url`), then start and open its web UI. Prebuilt images are required for store installs; the Docker build context for development is the repository root.
 
 ## Source
 
-The URL is the receiver webpage base, for example `http://192.168.30.57:1090`. The collector appends `/data/aircraft.json` and `/data/receiver.json`. Both endpoints were reachable on the development receiver on 2026-09-08. Other receivers must be checked. A path such as `http://pi/tar1090` is supported. Redirects and URL-embedded credentials are deliberately rejected. TLS uses normal certificate validation.
+The URL is the receiver webpage base, for example `http://192.0.2.10:1090` (replace this documentation address with your own receiver). The option is required and has no default, because a built-in address would point a fresh install at a host on someone else's network. Home Assistant will not start the app until it is set, and the collector stops with `source_url is required` if it is missing. The collector appends `/data/aircraft.json` and `/data/receiver.json`. Both endpoints were reachable on the development receiver on 2026-09-08. Other receivers must be checked. A path such as `http://pi/tar1090` is supported. Redirects and URL-embedded credentials are deliberately rejected. TLS uses normal certificate validation.
 
 Metadata is refreshed hourly after success, or once per minute until receiver coordinates are available. Aircraft collection is shared by all displays. A configured five-second interval is a minimum idle delay between completed requests; latency and timeout/backoff can make the actual interval longer.
 
@@ -55,7 +55,7 @@ OSM/CARTO/Esri basemaps use their providers over the display's network connectio
 4. In browser developer tools verify aircraft, history, scripts, and database requests all go to HA; no aircraft request should go directly to the Pi.
 5. Test at a busy traffic period. The initial quiet sample is not a capacity benchmark.
 
-For rollback, restore your original Pi iframe URL and stop the app. It has not changed the decoder or feeder configuration. Reinstall an earlier immutable app version if available; history resets. Stop any separately installed Pi exporter and restore the original source URL. Keep protected mode enabled; do not disable AppArmor to mask a startup problem—collect the denial and correct the profile.
+For rollback, restore your original Pi iframe URL and stop the app. It has not changed the decoder or feeder configuration. Reinstall an earlier immutable app version if available; history resets. Stop any separately installed Pi exporter and restore the original source URL. Keep protected mode enabled; do not disable AppArmor to mask a startup problem; collect the denial and correct the profile.
 
 ## Security and updates
 

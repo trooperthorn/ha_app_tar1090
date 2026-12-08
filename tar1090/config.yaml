@@ -17,7 +17,9 @@ panel_title: Aircraft
 watchdog: http://[HOST]:8099/health
 image: ghcr.io/trooperthorn/ha-app-tar1090
 options:
-  source_url: http://192.168.30.57:1090
+  # No default receiver: a null value with the non-optional url schema makes
+  # Supervisor require the user to enter their own receiver before starting.
+  source_url: null
   poll_seconds: 5
   timeout_seconds: 4
   stale_seconds: 20
