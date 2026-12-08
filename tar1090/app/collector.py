@@ -20,13 +20,19 @@ def number(value):
 
 
 class Settings:
-    defaults = dict(source_url="http://192.168.30.57:1090", poll_seconds=5,
+    # source_url deliberately has no default. Any built-in receiver address
+    # would make a fresh install poll that host on whatever network the app
+    # runs on, so the user must name their own receiver before it starts.
+    defaults = dict(poll_seconds=5,
                     timeout_seconds=4, stale_seconds=20, expire_seconds=60,
                     history_minutes=60, history_mb=32, max_response_mb=8,
                     site_name="Local aircraft", map_type="osm")
 
     def __init__(self, options=None):
         self.__dict__.update(self.defaults | (options or {}))
+        source_url = getattr(self, "source_url", None)
+        if source_url is None or (isinstance(source_url, str) and not source_url.strip()):
+            raise ValueError("source_url is required; set it to the receiver base URL in the app configuration")
         p = urllib.parse.urlsplit(self.source_url)
         if p.scheme not in ("http", "https") or not p.hostname or p.username or p.password or p.query or p.fragment:
             raise ValueError("source_url must be an HTTP(S) base URL without credentials, query or fragment")

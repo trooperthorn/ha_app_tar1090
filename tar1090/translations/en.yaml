@@ -1,7 +1,7 @@
 configuration:
   source_url:
     name: Receiver base URL
-    description: Local receiver website URL; the app appends /data/aircraft.json.
+    description: Your local receiver website URL, which must be set before the app can start; the app appends /data/aircraft.json.
   poll_seconds:
     name: Minimum delay between requests (seconds)
   timeout_seconds:

@@ -3,13 +3,21 @@ import http.server
 import json
 from pathlib import Path
 import sys
+import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'tar1090/app'))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT/'tar1090/app'))
 from collector import Settings, State, Fetcher, validate, collect, encode
+import server
 from server import handler_for
+
+# The app has no default receiver, so tests name one explicitly. This is an
+# RFC 5737 documentation address and is never contacted by the unit tests.
+SOURCE = {'source_url': 'http://192.0.2.10:1090'}
 
 
 def sample(now=1000):
@@ -20,7 +28,7 @@ def sample(now=1000):
 class StateTests(unittest.TestCase):
     def setUp(self):
         self.time = 1000
-        self.state = State(Settings(), clock=lambda: self.time, wall=lambda: self.time)
+        self.state = State(Settings(SOURCE), clock=lambda: self.time, wall=lambda: self.time)
 
     def test_frozen_source_expires_without_history_duplicates(self):
         self.state.accept(sample())
@@ -97,9 +105,11 @@ class StateTests(unittest.TestCase):
         self.assertLessEqual(self.state.history_bytes + len(encode({'files':self.state.pending})), 1024*1024)
 
     def test_options(self):
+        # Each case starts from a valid source so it is rejected for its own
+        # reason rather than for the missing receiver URL.
         for opts in ({'source_url':'file:///etc/passwd'}, {'source_url':'http://u:p@pi'},
                      {'poll_seconds':0}, {'stale_seconds':5}, {'map_type':'<script>'}):
-            with self.assertRaises(ValueError): Settings(opts)
+            with self.assertRaises(ValueError): Settings(SOURCE | opts)
 
     def test_future_timestamp_does_not_replace_good_data(self):
         self.state.accept(sample())
@@ -155,9 +165,43 @@ class TransportTests(unittest.TestCase):
         with self.assertRaises(ValueError): self.fetcher.get('/data/aircraft.json')
 
 
+class SourceUrlRequiredTests(unittest.TestCase):
+    """A fresh install must name its own receiver.
+
+    A built-in receiver address would make every new install poll that host on
+    whatever network the app happens to run on, so the option has no default.
+    """
+
+    def test_settings_reject_missing_source_url(self):
+        for opts in (None, {}, {'source_url': None}, {'source_url': ''}, {'source_url': '   '}):
+            with self.subTest(opts=opts):
+                with self.assertRaisesRegex(ValueError, 'source_url is required'):
+                    Settings(opts)
+
+    def test_server_refuses_to_start_without_source_url(self):
+        # If Settings accepted the options, the server would go on to build the
+        # collector state. Failing there keeps the test from opening sockets.
+        with tempfile.TemporaryDirectory() as work:
+            options = Path(work, 'options.json')
+            options.write_text(json.dumps({'poll_seconds': 5, 'site_name': 'Test'}))
+            with mock.patch.object(sys, 'argv', ['server.py', '--options', str(options)]), \
+                    mock.patch.object(server, 'State', side_effect=AssertionError('collector started')):
+                with self.assertRaisesRegex(ValueError, 'source_url is required'):
+                    server.main()
+
+    def test_app_config_has_no_default_source_url(self):
+        # Supervisor treats a null default with a non-optional schema type as a
+        # mandatory option, so the app cannot start until the user sets it.
+        text = (ROOT/'tar1090/config.yaml').read_text(encoding='utf-8')
+        options = text.split('\noptions:\n', 1)[1].split('\nschema:\n', 1)[0]
+        schema = text.split('\nschema:\n', 1)[1]
+        self.assertRegex(options, r'(?m)^  source_url: null$')
+        self.assertRegex(schema, r'(?m)^  source_url: url$')
+
+
 class SchedulingTests(unittest.TestCase):
     def test_browser_reads_never_fetch_upstream(self):
-        state = State(Settings())
+        state = State(Settings(SOURCE))
         class Source:
             bytes, requests, encoding = 0, 0, 'gzip'
             def get(self,path):
