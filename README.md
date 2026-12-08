@@ -7,11 +7,12 @@ An experimental tar1090 App for receivers across constrained network links. It s
 - [Development and validation](AGENTS.md)
 - [Optional Pi-side exporter](pi-exporter/README.md)
 - [Validation evidence](VALIDATION.md)
+- [Decisions](docs/decisions.md) and [upstream sync procedure](docs/upstream-sync.md)
 
 Build from repository root: `docker build -f tar1090/Dockerfile -t ha-tar1090:test .`.
 App Store installs use published images; do not run the legacy installer on HA OS.
 
-The frontend derives from ADSBexchange/tar1090 and wiedehopf/tar1090. Original notices and source are retained below. App-only changes are applied by `tools/build_frontend.py` when staging the image.
+The frontend derives from ADSBexchange/tar1090 and wiedehopf/tar1090. Original notices and source are retained below. App-only changes are applied by `tools/build_frontend.py` when staging the image. Upstream's Progress Kendo UI files and its advertising, subscriber and Beacon files are removed from this fork; docs/decisions.md explains why.
 
 ## Original upstream documentation (legacy host installation)
 # tar1090

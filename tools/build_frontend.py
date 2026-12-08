@@ -12,6 +12,10 @@ ROOT = Path(__file__).resolve().parents[1]
 VOID = {'area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr'}
 SCRIPTS = {'early.js','defaults.js','config.js','dbloader.js','registrations.js','formatter.js',
            'flags.js','layers.js','geomag2020.js','markers.js','planeObject.js','activityHistory.js','script.js'}
+# Hosted ADSBx code that must never ship (docs/decisions.md, 2026-12-07): Progress Kendo UI,
+# Freestar ads, Google Tag Manager and Analytics, reCAPTCHA and the Beacon SDK.
+HOSTED = re.compile(r'Kendo UI v\d|KendoLicensing|telerik\.com|data-freestar-ad|freestar\.(?:queue|config|newAdSlots)|'
+                    r'pub\.network|googletagmanager\.com|gtag\(|recaptcha/|__beacon|__BEACON_')
 
 
 class LocalHTML(HTMLParser):
@@ -63,13 +67,12 @@ def build(output, database):
     if any(output.iterdir()): raise ValueError('output directory must be empty')
     shutil.copytree(ROOT/'html', output, dirs_exist_ok=True)
     for path in output.rglob('*.tmpl'): path.unlink()
-    for folder in ('flight-activity','leaderboard'):
-        if (output/folder).exists(): shutil.rmtree(output/folder)
+    if (output/'flight-activity').exists(): shutil.rmtree(output/'flight-activity')
     for path in output.glob('*turnstile*'): path.unlink()
-    # Kendo UI files are licensed to ADSBx only (see LICENSE); unused by the local page, never ship them.
-    for path in (output/'libs/classic-silver.css', output/'libs/kendo-ui-license.js'):
-        if path.exists(): path.unlink()
-    if (output/'libs/font-icons').exists(): shutil.rmtree(output/'libs/font-icons')
+    # Upstream's flight details page is opened only by the unstaged flight-activity block and loads hosted analytics.
+    (output/'details.html').unlink(missing_ok=True)
+    # The entry page never loads the cockpit shim script, and it still positions the cockpit around ADSBx ad slots.
+    (output/'cockpit-shim.js').unlink(missing_ok=True)
     parser = LocalHTML()
     parser.feed((ROOT/'html/index.html').read_text(encoding='utf-8'))
     page = ''.join(parser.out)
@@ -129,6 +132,11 @@ if (usp.has('feed')) {""")
         if re.search(r'__[A-Z][A-Z_]+__', path.read_text(encoding='utf-8')): raise ValueError(f'unresolved template: {path.name}')
     shutil.copy2(ROOT/'LICENSE', output/'LICENSE.txt')
     (output/'version.json').write_text(json.dumps(json.loads((ROOT/'tar1090/versions.json').read_text())), encoding='utf-8')
+    # A sync that brings removed hosted files back must stop the build, not ship them.
+    for path in output.rglob('*'):
+        if not path.is_file() or path.suffix not in ('.html','.js','.css','.txt','.json') or path.relative_to(output).parts[0] == 'db-current': continue
+        found = HOSTED.search(path.read_bytes().decode('latin-1'))
+        if found: raise ValueError(f'hosted code staged: {path.relative_to(output).as_posix()} ({found.group(0)})')
 
 
 if __name__ == '__main__':
