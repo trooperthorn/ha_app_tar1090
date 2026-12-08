@@ -30,6 +30,7 @@ Decision record for merging ADSBexchange/tar1090 `78bfa3f..dab346e` (148 commits
 - Load the companion card through authenticated HA, including navigation away/back, session renewal, app restart, HTTPS remote access and relevant user roles/mobile devices.
 - Compare the old and new map with identical receiver data, selected basemap and viewport. Current browser tests use a controlled blank basemap, not a screenshot of the production dashboard.
 - Measure busy-period wireless interface counters and other feeder uploads, then choose the final interval and any Pi-side filters against the actual capacity budget.
+- Run the Supervisor 2026.12 reduced-capability device test in `tar1090/DOCS.md` (both feature flags on, CapBnd bits 13, 27, 29 and 31 clear, no `Operation not permitted`). Not run yet.
 - Test actual wireless interruption/recovery. No changes have been made to decoder, radio, feeder configuration, or Pi exporter service.
 
 Release remains experimental until these checks pass. CI results must be recorded separately from live receiver/dashboard evidence.
